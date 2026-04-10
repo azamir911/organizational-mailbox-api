@@ -1,0 +1,95 @@
+schema: spec-driven
+
+context: |
+  Project type: Senior-level backend home assignment in Go.
+  Stack: Go, Gin, PostgreSQL, SQL migrations, Docker Compose.
+  Architecture: layered architecture with API, Service, Repository, Domain.
+  Handlers must stay thin. Business logic belongs in services. SQL belongs in repositories.
+
+  Main API:
+  GET /api/v1/mailboxes
+
+  Required fields in each mailbox:
+  - mailbox_identifier
+  - user_full_name
+  - job_title
+  - department
+  - org_depth
+  - sub_organization_size
+
+  Query requirements:
+  - partial search across full_name, job_title, department
+  - filter by department
+  - filter by org_depth exact, greater than, less than
+  - filter by sub_organization_size min and max
+  - multi-field sorting with whitelist validation
+  - pagination with page and page_size
+
+  Scale target:
+  - support up to 500,000 employees
+
+  Data model requirements:
+  - manager_id adjacency relationship
+  - precomputed org_depth
+  - precomputed sub_organization_size
+  - path column for subtree filtering and RBAC
+  - do not compute hierarchy metrics during request handling
+
+  Database requirements:
+  - PostgreSQL
+  - use pg_trgm
+  - create GIN indexes for searchable text fields
+  - create indexes for department, org_depth, sub_organization_size, manager_id, path
+  - avoid full table scans where possible
+
+  Security and correctness:
+  - all SQL must use parameterized queries
+  - never concatenate raw user input into SQL
+  - sorting and field selection must use strict whitelists
+  - always add stable tie-breaker ordering such as id ASC
+
+  Pagination:
+  - implement OFFSET pagination because the assignment requires page and page_size
+  - explain in README why cursor pagination would be better in production
+  - do not implement cursor pagination unless explicitly requested
+
+  RBAC bonus:
+  - CEO can view all employees
+  - CTO can only view employees in their subtree
+  - subtree filtering must be based on path prefix matching
+  - do not use recursive queries in the request path
+
+  Field selection bonus:
+  - support fields=... using whitelist validation
+  - default to all fields when not provided
+
+  Seeding:
+  - generate at least 30 employees
+  - include at least 4 levels
+  - multiple departments
+  - include leaf nodes and internal managers
+  - compute org_depth, sub_organization_size, and path during seed processing before insert
+
+  Testing:
+  - unit tests for query parsing
+  - unit tests for sorting validation
+  - unit tests for field selection validation
+  - unit tests for hierarchy computation
+  - at least one integration test for the mailbox list endpoint
+
+  Output expectations:
+  - return response envelope with data and pagination metadata
+  - include setup instructions, example requests, example responses, design decisions, and tradeoffs in README
+
+artifacts:
+  plan:
+    instructions: |
+      Propose schema, indexes, API contract, query strategy, hierarchy computation approach, and project structure before writing code.
+
+  tasks:
+    instructions: |
+      Break work into schema, migrations, seed logic, repository queries, handlers, tests, and README.
+
+  implementation:
+    instructions: |
+      Prefer clarity and defendable design decisions over abstraction. Build code that is easy to explain in a senior-level code review.
