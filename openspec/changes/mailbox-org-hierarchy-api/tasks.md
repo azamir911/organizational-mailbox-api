@@ -55,9 +55,9 @@
 
 ## 9. Testing
 
-- [ ] 9.1 Create internal/api/validation_test.go: unit tests for page/page_size parsing, sort validation, field selection validation, filter parsing
-- [ ] 9.2 Create db/seeds/seed_test.go: unit tests for hierarchy computation (org_depth, sub_organization_size, path) using a small test tree
-- [ ] 9.3 Create internal/api/handler_integration_test.go: integration test with real PostgreSQL — test default list, search, filters, sorting, pagination, field selection, RBAC, and error cases
+- [x] 9.1 Create internal/api/validation_test.go: unit tests for page/page_size parsing, sort validation, field selection validation, filter parsing
+- [x] 9.2 Create db/seeds/seed_test.go: unit tests for hierarchy computation (org_depth, sub_organization_size, path) using a small test tree
+- [x] 9.3 Create internal/api/handler_integration_test.go: integration test with real PostgreSQL — test default list, search, filters, sorting, pagination, field selection, RBAC, and error cases
 
 ## 10. README & Documentation
 

@@ -18,7 +18,7 @@ services:
   app:
     build: .
     environment:
-      DATABASE_URL: postgres://postgres:postgres@db:5432/mailbox_org?sslmode=disable
+      DATABASE_URL: postgres://postgres:postgres@db:5433/mailbox_org?sslmode=disable
     ports:
       - "8080:8080"
     depends_on:
