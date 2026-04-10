@@ -16,24 +16,24 @@
 ## 3. Domain Models
 
 - [x] 3.1 Create internal/domain/employee.go: Employee struct, MailboxResponse DTO, field name mappings (API field → DB column)
-- [ ] 3.2 Create internal/domain/query.go: ListFilter, SortField, PaginationParams, FieldSelection structs; define whitelists for sortable and selectable fields
+- [x] 3.2 Create internal/domain/query.go: ListFilter, SortField, PaginationParams, FieldSelection structs; define whitelists for sortable and selectable fields
 
 ## 4. API Layer — Validation & DTOs
 
-- [ ] 4.1 Create internal/api/validation.go: parse and validate page, page_size (defaults, min, max)
-- [ ] 4.2 Add sort parameter parsing: split comma-separated field:direction pairs, validate against whitelist
-- [ ] 4.3 Add fields parameter parsing: split comma-separated fields, validate against whitelist
-- [ ] 4.4 Add filter parsing: search, department, org_depth/org_depth_gt/org_depth_lt, sub_org_size_min/sub_org_size_max
-- [ ] 4.5 Add RBAC parameter parsing: role (ceo/cto), employee_id (required when role=cto)
-- [ ] 4.6 Create internal/api/dto.go: response envelope struct (data + pagination), error response struct
+- [x] 4.1 Create internal/api/validation.go: parse and validate page, page_size (defaults, min, max)
+- [x] 4.2 Add sort parameter parsing: split comma-separated field:direction pairs, validate against whitelist
+- [x] 4.3 Add fields parameter parsing: split comma-separated fields, validate against whitelist
+- [x] 4.4 Add filter parsing: search, department, org_depth/org_depth_gt/org_depth_lt, sub_org_size_min/sub_org_size_max
+- [x] 4.5 Add RBAC parameter parsing: role (ceo/cto), employee_id (required when role=cto)
+- [x] 4.6 Create internal/api/dto.go: response envelope struct (data + pagination), error response struct
 
 ## 5. Repository Layer
 
-- [ ] 5.1 Create internal/repository/employee_repo.go: define EmployeeRepository interface and pgx-based implementation
-- [ ] 5.2 Implement ListEmployees method: dynamic SQL builder with parameterized queries for all filters, search (ILIKE with trigram), RBAC path prefix, sorting, and OFFSET pagination
-- [ ] 5.3 Implement CountEmployees method: count query with same filter/search/RBAC conditions (no LIMIT/OFFSET)
-- [ ] 5.4 Implement field selection: dynamically select only requested columns (validated whitelist maps API names to DB columns)
-- [ ] 5.5 Implement GetEmployeePath method: fetch an employee's path by ID (for CTO RBAC lookup)
+- [x] 5.1 Create internal/repository/employee_repo.go: define EmployeeRepository interface and pgx-based implementation
+- [x] 5.2 Implement ListEmployees method: dynamic SQL builder with parameterized queries for all filters, search (ILIKE with trigram), RBAC path prefix, sorting, and OFFSET pagination
+- [x] 5.3 Implement CountEmployees method: count query with same filter/search/RBAC conditions (no LIMIT/OFFSET)
+- [x] 5.4 Implement field selection: dynamically select only requested columns (validated whitelist maps API names to DB columns)
+- [x] 5.5 Implement GetEmployeePath method: fetch an employee's path by ID (for CTO RBAC lookup)
 
 ## 6. Service Layer
 
