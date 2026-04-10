@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS employees;
+DROP EXTENSION IF EXISTS pg_trgm;
