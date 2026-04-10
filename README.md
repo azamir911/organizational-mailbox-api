@@ -18,7 +18,7 @@ Or use Docker Compose to run everything.
 
 ```bash
 # Create the database (if it doesn't exist)
-psql postgres://postgres:postgres@localhost:5432 -c "CREATE DATABASE mailbox_org;"
+psql postgres://postgres:postgres@localhost:5433 -c "CREATE DATABASE mailbox_org;"
 
 # Run migrations
 make migrate-up
@@ -51,7 +51,7 @@ The API is available at `http://localhost:8080`.
 | `make seed` | Seed the database with sample hierarchy data |
 | `make test` | Run all tests |
 
-Override the database URL: `make run DATABASE_URL=postgres://user:pass@host:5432/dbname?sslmode=disable`
+Override the database URL: `make run DATABASE_URL=postgres://user:pass@host:5433/dbname?sslmode=disable`
 
 ## API
 
