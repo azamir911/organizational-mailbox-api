@@ -24,7 +24,7 @@ var defaultColumns = []string{
 
 // EmployeeRepository defines the data-access contract for employees.
 type EmployeeRepository interface {
-	ListEmployees(ctx context.Context, params domain.ListParams) ([]domain.Employee, error)
+	ListEmployees(ctx context.Context, params domain.ListParams) ([]domain.MailboxRow, error)
 	CountEmployees(ctx context.Context, filter domain.ListFilter) (int, error)
 	GetEmployeePath(ctx context.Context, employeeID int64) (string, error)
 }
@@ -40,7 +40,7 @@ func NewEmployeeRepository(pool *pgxpool.Pool) EmployeeRepository {
 // ListEmployees builds a dynamic SELECT with filters, sorting, field
 // selection, and pagination. All filter values are parameterized; sort
 // columns and field names come from validated whitelists.
-func (r *pgxEmployeeRepo) ListEmployees(ctx context.Context, params domain.ListParams) ([]domain.Employee, error) {
+func (r *pgxEmployeeRepo) ListEmployees(ctx context.Context, params domain.ListParams) ([]domain.MailboxRow, error) {
 	columns := params.Fields
 	if len(columns) == 0 {
 		columns = defaultColumns
@@ -72,19 +72,19 @@ func (r *pgxEmployeeRepo) ListEmployees(ctx context.Context, params domain.ListP
 	}
 	defer rows.Close()
 
-	var employees []domain.Employee
+	var result []domain.MailboxRow
 	for rows.Next() {
-		e, err := scanEmployee(rows, columns)
+		row, err := scanMailboxRow(rows, columns)
 		if err != nil {
 			return nil, fmt.Errorf("scan employee: %w", err)
 		}
-		employees = append(employees, e)
+		result = append(result, row)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("rows iteration: %w", err)
 	}
 
-	return employees, nil
+	return result, nil
 }
 
 // CountEmployees returns the total number of matching rows for the
@@ -192,30 +192,37 @@ func buildOrderBy(sortFields []domain.SortField) string {
 	return "ORDER BY " + strings.Join(parts, ", ")
 }
 
-// scanEmployee maps the selected columns to Employee struct fields.
-// The columns slice must match the SELECT list order exactly.
-func scanEmployee(rows pgx.Rows, columns []string) (domain.Employee, error) {
-	var e domain.Employee
+// scanMailboxRow allocates pointer fields only for the columns that were
+// SELECTed. Non-selected fields remain nil, making it unambiguous whether
+// a value was fetched or simply absent.
+func scanMailboxRow(rows pgx.Rows, columns []string) (domain.MailboxRow, error) {
+	var r domain.MailboxRow
 	targets := make([]any, len(columns))
 
 	for i, col := range columns {
 		switch col {
 		case "mailbox_identifier":
-			targets[i] = &e.MailboxIdentifier
+			r.MailboxIdentifier = new(string)
+			targets[i] = r.MailboxIdentifier
 		case "full_name":
-			targets[i] = &e.FullName
+			r.FullName = new(string)
+			targets[i] = r.FullName
 		case "job_title":
-			targets[i] = &e.JobTitle
+			r.JobTitle = new(string)
+			targets[i] = r.JobTitle
 		case "department":
-			targets[i] = &e.Department
+			r.Department = new(string)
+			targets[i] = r.Department
 		case "org_depth":
-			targets[i] = &e.OrgDepth
+			r.OrgDepth = new(int)
+			targets[i] = r.OrgDepth
 		case "sub_organization_size":
-			targets[i] = &e.SubOrganizationSize
+			r.SubOrganizationSize = new(int)
+			targets[i] = r.SubOrganizationSize
 		default:
-			return e, fmt.Errorf("unknown column: %s", col)
+			return r, fmt.Errorf("unknown column: %s", col)
 		}
 	}
 
-	return e, rows.Scan(targets...)
+	return r, rows.Scan(targets...)
 }
