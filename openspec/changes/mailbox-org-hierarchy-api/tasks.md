@@ -37,14 +37,14 @@
 
 ## 6. Service Layer
 
-- [ ] 6.1 Create internal/service/mailbox_service.go: define MailboxService struct with repository dependency
-- [ ] 6.2 Implement ListMailboxes method: accept validated filter/sort/pagination params, handle RBAC logic (look up CTO path, pass prefix to repository), call repository, return results with pagination metadata
+- [x] 6.1 Create internal/service/mailbox_service.go: define MailboxService struct with repository dependency
+- [x] 6.2 Implement ListMailboxes method: accept validated filter/sort/pagination params, handle RBAC logic (look up CTO path, pass prefix to repository), call repository, return results with pagination metadata
 
 ## 7. API Handler
 
-- [ ] 7.1 Create internal/api/handler.go: define Handler struct with service dependency
-- [ ] 7.2 Implement ListMailboxes handler: parse query params → validate → call service → serialize response envelope or error response
-- [ ] 7.3 Wire up router in cmd/server/main.go: DB connection (pgx pool), dependency injection (repo → service → handler), register GET /api/v1/mailboxes, start server
+- [x] 7.1 Create internal/api/handler.go: define Handler struct with service dependency
+- [x] 7.2 Implement ListMailboxes handler: parse query params → validate → call service → serialize response envelope or error response
+- [x] 7.3 Wire up router in cmd/server/main.go: DB connection (pgx pool), dependency injection (repo → service → handler), register GET /api/v1/mailboxes, start server
 
 ## 8. Seed Data
 
