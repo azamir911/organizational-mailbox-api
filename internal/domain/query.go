@@ -42,3 +42,17 @@ type ViewerScope struct {
 	Role       string // "ceo" or "cto"
 	EmployeeID int64  // required when Role is "cto"
 }
+
+// MailboxRow represents a single row from a field-selected query.
+// nil = column was not selected; non-nil = column was selected and
+// contains the scanned value. This avoids the zero-value ambiguity
+// that would arise from scanning a partial SELECT into a full
+// domain.Employee struct (e.g., org_depth=0 vs not selected).
+type MailboxRow struct {
+	MailboxIdentifier   *string
+	FullName            *string
+	JobTitle            *string
+	Department          *string
+	OrgDepth            *int
+	SubOrganizationSize *int
+}
