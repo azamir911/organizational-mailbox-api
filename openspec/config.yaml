@@ -42,11 +42,26 @@ context: |
   - create indexes for department, org_depth, sub_organization_size, manager_id, path
   - avoid full table scans where possible
 
+  Repository rules:
+  - dynamic SQL is allowed only in repository layer
+  - all dynamic query parts must be validated against strict whitelists
+
   Security and correctness:
   - all SQL must use parameterized queries
   - never concatenate raw user input into SQL
   - sorting and field selection must use strict whitelists
+  - if no sort is provided, use a stable default ordering
   - always add stable tie-breaker ordering such as id ASC
+
+  Implementation constraints:
+  - use pgx or database/sql
+  - do not use ORM unless explicitly justified
+
+  Validation expectations:
+  - validate page and page_size
+  - validate sort fields and directions
+  - validate selected fields
+  - reject conflicting filters with clear error responses
 
   Pagination:
   - implement OFFSET pagination because the assignment requires page and page_size
@@ -78,7 +93,12 @@ context: |
   - at least one integration test for the mailbox list endpoint
 
   Output expectations:
-  - return response envelope with data and pagination metadata
+  - return response envelope with:
+    - data
+    - pagination.page
+    - pagination.page_size
+    - pagination.total
+    - pagination.total_pages
   - include setup instructions, example requests, example responses, design decisions, and tradeoffs in README
 
 artifacts:
