@@ -1,6 +1,6 @@
 .PHONY: build run migrate-up migrate-down seed test
 
-DATABASE_URL ?= postgres://postgres:postgres@localhost:5432/mailbox_org?sslmode=disable
+DATABASE_URL ?= postgres://postgres:postgres@localhost:5433/mailbox_org?sslmode=disable
 
 build:
 	go build -o bin/server ./cmd/server

@@ -61,7 +61,7 @@
 
 ## 10. README & Documentation
 
-- [ ] 10.1 Write README.md: setup instructions, how to run locally (Docker Compose), how to run migrations and seed
-- [ ] 10.2 Add example API requests and responses (curl examples)
-- [ ] 10.3 Document design decisions: denormalization, precomputed hierarchy, adjacency list + materialized path
-- [ ] 10.4 Document tradeoffs: OFFSET vs cursor pagination, GIN index write overhead, RBAC simulation vs real auth, production improvements
+- [x] 10.1 Write README.md: setup instructions, how to run locally (Docker Compose), how to run migrations and seed
+- [x] 10.2 Add example API requests and responses (curl examples)
+- [x] 10.3 Document design decisions: denormalization, precomputed hierarchy, adjacency list + materialized path
+- [x] 10.4 Document tradeoffs: OFFSET vs cursor pagination, GIN index write overhead, RBAC simulation vs real auth, production improvements
