@@ -1,4 +1,4 @@
-.PHONY: build run migrate-up migrate-down seed test
+.PHONY: build run migrate-up migrate-down seed seed-large test
 
 DATABASE_URL ?= postgres://postgres:postgres@localhost:5433/mailbox_org?sslmode=disable
 
@@ -16,6 +16,9 @@ migrate-down:
 
 seed:
 	DATABASE_URL=$(DATABASE_URL) go run ./cmd/seed
+
+seed-large:
+	DATABASE_URL=$(DATABASE_URL) go run ./cmd/seed -large
 
 test:
 	go test ./... -v
