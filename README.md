@@ -2,6 +2,10 @@
 
 REST API for querying mailbox data within an organizational hierarchy. Supports search, filtering, multi-field sorting, pagination, field selection, and RBAC-simulated subtree scoping.
 
+**Scope:**  
+This implementation intentionally focuses on the requested mailbox list API only:  
+`GET /api/v1/mailboxes`
+
 **Stack**: Go, Gin, PostgreSQL 15, pgx, Docker Compose
 
 ## Prerequisites
@@ -40,6 +44,18 @@ make seed
 
 The API is available at `http://localhost:8080`.
 
+## How to Review This Project
+
+1. Run migrations
+2. Seed the database
+3. Start the server
+4. Try a few example requests
+5. Run tests
+
+```bash
+make test
+```
+
 ### Makefile Targets
 
 | Target | Description |
@@ -51,7 +67,11 @@ The API is available at `http://localhost:8080`.
 | `make seed` | Seed the database with sample hierarchy data |
 | `make test` | Run all tests |
 
-Override the database URL: `make run DATABASE_URL=postgres://user:pass@host:5433/dbname?sslmode=disable`
+Override the database URL:
+
+```bash
+make run DATABASE_URL=postgres://user:pass@host:5433/dbname?sslmode=disable
+```
 
 ## API
 
@@ -70,12 +90,12 @@ Returns a paginated list of mailbox entries with filtering, sorting, and field s
 | `org_depth_lt` | int | | Org depth less than |
 | `sub_org_size_min` | int | | Minimum sub-organization size |
 | `sub_org_size_max` | int | | Maximum sub-organization size |
-| `sort` | string | `id:asc` | Comma-separated `field:direction` pairs |
+| `sort` | string | internal default: `id ASC` | Comma-separated `field:direction` pairs |
 | `page` | int | 1 | Page number (min: 1) |
 | `page_size` | int | 20 | Items per page (min: 1, max: 100) |
 | `fields` | string | all | Comma-separated field selection |
 | `role` | string | | RBAC simulation: `ceo` or `cto` |
-| `employee_id` | int | | Required when `role=cto` — scopes to subtree |
+| `employee_id` | int | | Required when `role=cto` and scopes results to the employee subtree |
 
 **Sortable / selectable fields**: `mailbox_identifier`, `user_full_name`, `job_title`, `department`, `org_depth`, `sub_organization_size`
 
@@ -184,51 +204,60 @@ curl "http://localhost:8080/api/v1/mailboxes?role=cto&employee_id=2"
 
 ### Adjacency List + Materialized Path
 
-The `employees` table uses a hybrid model: `manager_id` (adjacency list) for the canonical parent-child relationship, plus a precomputed `path` column (materialized path) for O(1) subtree queries. This avoids recursive CTEs at query time — `WHERE path LIKE '/1/2/%'` uses a B-tree index with `text_pattern_ops`.
+The `employees` table uses a hybrid model: `manager_id` for the canonical parent-child relationship, plus a precomputed `path` column for O(1) subtree queries. This avoids recursive CTEs at query time because `WHERE path LIKE '/1/2/%'` can use a B-tree index with `text_pattern_ops`.
 
 ### Precomputed Hierarchy Fields
 
-`org_depth`, `sub_organization_size`, and `path` are computed during seeding, not at query time. At 500K rows, computing subtree sizes via recursive CTEs per request would be O(n). Precomputing makes every query O(1) for these fields. The tradeoff is stale data on hierarchy changes, which is acceptable since this system has no mutation API.
+`org_depth`, `sub_organization_size`, and `path` are computed during seeding, not at query time. At 500K rows, computing subtree sizes via recursive CTEs per request would be O(n). Precomputing makes every query O(1) for these fields. The tradeoff is stale data on hierarchy changes, which is acceptable here because the system intentionally does not implement mutation endpoints.
 
 ### Indexing Strategy
 
 - **B-tree indexes** on `department`, `org_depth`, `sub_organization_size`, `manager_id` for equality and range filters
-- **B-tree with `text_pattern_ops`** on `path` for `LIKE` prefix matching (RBAC subtree queries)
+- **B-tree with `text_pattern_ops`** on `path` for `LIKE` prefix matching used by RBAC subtree queries
 - **GIN trigram indexes** on `full_name`, `job_title`, `department` for `ILIKE '%term%'` substring search
 - **CHECK constraint** on `path` enforcing the `^/([0-9]+/)+$` format
 
 ### Single Table Design
 
-All data lives in one `employees` table — no JOINs on the hot read path. Departments are stored as strings rather than normalized into a separate table. Acceptable for this scope; in production, a departments table would prevent typos and enable department-level queries.
+All data lives in one `employees` table, which keeps the read path simple and avoids JOINs for the main endpoint. Departments are stored as strings rather than normalized into a separate table. That is acceptable for this scope. In production, a departments table would help prevent typos and support richer metadata.
 
 ## Tradeoffs
 
 ### OFFSET Pagination
 
-OFFSET pagination is simple and meets the requirement for exact `total` and `total_pages`. However, at high page numbers (e.g., page 25000 of 500K rows), PostgreSQL must skip 490K+ rows before returning results. **Production alternative**: cursor/keyset pagination using `(sort_field, id)` — provides O(1) page access regardless of depth and eliminates the need for `COUNT(*)` queries.
+OFFSET pagination is simple and meets the project requirement for exact `total` and `total_pages`. However, at high page numbers, PostgreSQL must still skip many rows before returning results. A production alternative would be cursor or keyset pagination using `(sort_field, id)`.
 
 ### GIN Index Write Overhead
 
-Trigram GIN indexes are expensive to maintain on writes (each INSERT/UPDATE rebuilds the index entry). This is acceptable because the system is read-heavy — writes only happen during seeding. In a write-heavy system, partial indexes or deferred index builds would be needed.
+Trigram GIN indexes are more expensive to maintain on writes. That tradeoff is acceptable here because the system is read-heavy and writes only happen during seeding.
 
 ### RBAC Simulation
 
-The `role` and `employee_id` query parameters simulate RBAC for demonstration purposes. This is not secure — anyone can pass `role=ceo`. In production, the viewer's identity and role would come from JWT claims extracted by authentication middleware, never from client-controlled query parameters.
+The `role` and `employee_id` query parameters simulate RBAC for demonstration purposes only. In a real system, the viewer identity and role would come from JWT claims or authentication middleware, not from client-controlled query parameters.
 
 ### COUNT(*) for Pagination
 
-Every paginated request runs a separate `COUNT(*)` query. With indexed filters, PostgreSQL typically uses index-only or bitmap scans, keeping this fast. Without filters, it scans the full table. **Production alternatives**: estimated counts via `pg_class.reltuples` for unfiltered queries, count caching with short TTL, or switching to cursor pagination (which eliminates counts entirely).
+Every paginated request runs a separate `COUNT(*)` query. With indexed filters this is usually reasonable, but it is still additional cost. Production alternatives include estimated counts, cached counts, or cursor pagination that avoids total counts entirely.
 
 ### Trigram Search vs. Full-Text Search
 
-`pg_trgm` with `ILIKE` provides true substring matching (`search=ohn` matches "John"). PostgreSQL full-text search (`tsvector`/`tsquery`) is better for natural language queries (stemming, ranking) but does not support arbitrary substring matching.
+`pg_trgm` with `ILIKE` supports true substring matching such as `search=ohn` matching `John`. PostgreSQL full-text search is stronger for natural language search and ranking, but it does not provide arbitrary substring matching.
 
 ## Production Improvements
 
-- **Cursor pagination** for O(1) page access at any depth
-- **JWT authentication** with role claims in middleware
-- **Hierarchy mutation API** with trigger-based recomputation of `org_depth`, `sub_organization_size`, `path`
-- **Structured logging and tracing** (OpenTelemetry)
-- **Rate limiting** on the search endpoint
-- **Redis caching** for frequent queries with TTL-based invalidation
-- **Database connection pool tuning** via pgxpool configuration
+- Cursor pagination for better deep-page performance
+- JWT authentication with middleware-based RBAC
+- Mutation APIs with safe hierarchy recomputation
+- Structured logging and tracing
+- Rate limiting on the endpoint
+- Redis caching for frequent queries
+- Connection pool tuning for pgxpool
+
+## How I Would Present This in Review
+
+- I used an adjacency list plus materialized path to keep the write model simple while making subtree filtering efficient.
+- I precomputed `org_depth`, `sub_organization_size`, and `path` during seeding so the list endpoint stays fast.
+- I used `pg_trgm` and GIN indexes because the requirement explicitly asks for partial substring search.
+- I kept dynamic SQL safe by resolving all sort and field identifiers through strict whitelists before building queries.
+- I used OFFSET pagination because the project asked for page and page size, and I documented cursor pagination as the production upgrade.
+- I treated RBAC as a simulation only, because the real version belongs in authentication and middleware, not in query parameters.
