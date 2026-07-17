@@ -12,6 +12,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: normalize-public-release-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   normalize:
     if: github.event.pull_request.head.ref == 'agent/public-release-mailbox-api'
@@ -72,14 +76,20 @@ jobs:
       - name: Seed hierarchy
         run: go run ./cmd/seed
 
-      - name: Validate project
-        run: |
-          set -euo pipefail
-          test -z "$(gofmt -l .)"
-          go vet ./...
-          go test ./... -count=1
-          go test -race ./... -count=1
-          docker build -t organizational-mailbox-api:validation .
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)"
+
+      - name: Run vet
+        run: go vet ./...
+
+      - name: Run tests
+        run: go test ./... -count=1
+
+      - name: Run race detector
+        run: go test -race ./... -count=1
+
+      - name: Build container
+        run: docker build -t organizational-mailbox-api:validation .
 
       - name: Commit normalized module path
         shell: bash
