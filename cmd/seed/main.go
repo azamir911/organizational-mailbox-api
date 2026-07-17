@@ -8,8 +8,8 @@ import (
 	"os"
 	"time"
 
-	"organizational-mailbox-api/db/seeds"
 	"github.com/jackc/pgx/v5"
+	"organizational-mailbox-api/db/seeds"
 )
 
 func main() {
