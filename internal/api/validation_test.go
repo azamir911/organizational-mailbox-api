@@ -50,12 +50,12 @@ func TestParsePagination(t *testing.T) {
 
 func TestParseSort(t *testing.T) {
 	tests := []struct {
-		name      string
-		query     string
-		wantLen   int
-		wantCol0  string
-		wantDir0  string
-		wantErr   bool
+		name     string
+		query    string
+		wantLen  int
+		wantCol0 string
+		wantDir0 string
+		wantErr  bool
 	}{
 		{"absent", "", 0, "", "", false},
 		{"single field", "sort=department:asc", 1, "department", "ASC", false},

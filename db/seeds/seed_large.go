@@ -66,11 +66,11 @@ func GenerateLargeSeedData(n int) []SeedEmployee {
 				nextID++
 				mid := managerID
 				employees = append(employees, SeedEmployee{
-					ID:        id,
-					FullName:  largeName(rng, id),
-					JobTitle:  largeTitle(rng, depth),
+					ID:         id,
+					FullName:   largeName(rng, id),
+					JobTitle:   largeTitle(rng, depth),
 					Department: departments[rng.Intn(len(departments))],
-					ManagerID: &mid,
+					ManagerID:  &mid,
 				})
 			}
 		}
