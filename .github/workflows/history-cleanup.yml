@@ -69,6 +69,7 @@ jobs:
             --path-glob '*/.DS_Store' \
             --path-glob '**/.DS_Store' \
             --path openspec/ \
+            --path-glob 'openspec/**' \
             --path .github/workflows/remove-openspec.yml \
             --invert-paths \
             --prune-empty never \
