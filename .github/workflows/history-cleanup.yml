@@ -60,7 +60,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git branch -f main HEAD
           git rev-list --count main > /tmp/before-count
           git rev-parse 'main^{tree}' > /tmp/before-tree
           git log --reverse --format='%aI%x09%cI%x09%an%x09%ae%x09%cn%x09%ce' main > /tmp/before-metadata
