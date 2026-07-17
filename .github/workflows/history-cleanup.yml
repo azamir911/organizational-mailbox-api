@@ -52,13 +52,21 @@ jobs:
       - name: Install git-filter-repo
         run: python -m pip install --disable-pip-version-check git-filter-repo
 
-      - name: Capture original history metadata
+      - name: Capture history metadata and expected public tree
         shell: bash
         run: |
           set -euo pipefail
           git rev-list --count main > /tmp/before-count
-          git rev-parse 'main^{tree}' > /tmp/before-tree
           git log --reverse --format='%aI%x09%cI%x09%an%x09%ae%x09%cn%x09%ce' main > /tmp/before-metadata
+
+          rm -rf \
+            .claude/commands/opsx \
+            .claude/skills/openspec-* \
+            .cursor/commands/opsx-*.md \
+            .cursor/skills/openspec-*
+          git add -A
+          git write-tree > /tmp/expected-tree
+          git reset --hard main
 
       - name: Rewrite sensitive history
         shell: bash
@@ -71,6 +79,10 @@ jobs:
             --path openspec/ \
             --path-glob 'openspec/**' \
             --path .github/workflows/remove-openspec.yml \
+            --path-glob '.claude/commands/opsx/**' \
+            --path-glob '.claude/skills/openspec-*/**' \
+            --path-glob '.cursor/commands/opsx-*.md' \
+            --path-glob '.cursor/skills/openspec-*/**' \
             --invert-paths \
             --prune-empty never \
             --prune-degenerate never \
@@ -148,12 +160,12 @@ jobs:
           echo "before=$(cat /tmp/before-count) after=$(git rev-list --count main)"
           test "$(git rev-list --count main)" = "$(cat /tmp/before-count)"
 
-      - name: Verify current tree
+      - name: Verify sanitized current tree
         shell: bash
         run: |
           set -euo pipefail
-          echo "before=$(cat /tmp/before-tree) after=$(git rev-parse 'main^{tree}')"
-          test "$(git rev-parse 'main^{tree}')" = "$(cat /tmp/before-tree)"
+          echo "expected=$(cat /tmp/expected-tree) actual=$(git rev-parse 'main^{tree}')"
+          test "$(git rev-parse 'main^{tree}')" = "$(cat /tmp/expected-tree)"
 
       - name: Verify author and date metadata
         shell: bash
@@ -173,7 +185,7 @@ jobs:
             exit 1
           fi
 
-          if git rev-list --objects main | grep -Eiq 'reclaim|assignment|home-assessment|openspec|remove-openspec|\.DS_Store'; then
+          if git rev-list --objects main | grep -Eiq 'reclaim|assignment|home-assessment|openspec|opsx|remove-openspec|\.DS_Store'; then
             echo 'Forbidden path remains in history.'
             exit 1
           fi
