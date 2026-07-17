@@ -2,12 +2,8 @@ name: History cleanup validation
 
 on:
   pull_request:
-    branches:
-      - main
-    types:
-      - opened
-      - synchronize
-      - reopened
+    branches: [main]
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: write
@@ -68,13 +64,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           git filter-repo --force --refs refs/heads/main \
             --path .DS_Store \
             --path-glob '*/.DS_Store' \
             --path-glob '**/.DS_Store' \
             --invert-paths \
             --prune-empty never \
+            --prune-degenerate never \
             --blob-callback '
           replacements = [
               (b"reclaim-security-home-assessment", b"organizational-mailbox-api"),
@@ -126,21 +122,31 @@ jobs:
               "Remove temporary release workflow": "Finalize repository automation",
           }
           title = title_map.get(title, title)
-
           if title.startswith("Merge pull request #1 from azamir911/agent/public-release-mailbox-api"):
               title = "Prepare organizational mailbox API for publication"
-              body = ""
               separator = ""
-
+              body = ""
           commit.message = (title + (separator + body if separator else "")).encode("utf-8")
           '
 
-      - name: Verify history preservation
+      - name: Verify commit count
         shell: bash
         run: |
           set -euo pipefail
+          echo "before=$(cat /tmp/before-count) after=$(git rev-list --count main)"
           test "$(git rev-list --count main)" = "$(cat /tmp/before-count)"
+
+      - name: Verify current tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "before=$(cat /tmp/before-tree) after=$(git rev-parse 'main^{tree}')"
           test "$(git rev-parse 'main^{tree}')" = "$(cat /tmp/before-tree)"
+
+      - name: Verify author and date metadata
+        shell: bash
+        run: |
+          set -euo pipefail
           git log --reverse --format='%aI%x09%cI%x09%an%x09%ae%x09%cn%x09%ce' main > /tmp/after-metadata
           cmp /tmp/before-metadata /tmp/after-metadata
 
@@ -149,22 +155,10 @@ jobs:
         run: |
           set -euo pipefail
           forbidden='reclaim|assignment|home[- ]assessment|github\.com/avishayzamir/mailbox-org-hierarchy|mailbox-org-hierarchy'
-
-          if git log --format='%B' main | grep -Eiq "$forbidden"; then
-            echo 'Forbidden text remains in commit messages.'
-            exit 1
-          fi
-
-          if git rev-list --objects main | grep -Eiq 'reclaim|assignment|home-assessment|\.DS_Store'; then
-            echo 'Forbidden path remains in history.'
-            exit 1
-          fi
-
+          if git log --format='%B' main | grep -Eiq "$forbidden"; then exit 1; fi
+          if git rev-list --objects main | grep -Eiq 'reclaim|assignment|home-assessment|\.DS_Store'; then exit 1; fi
           while read -r commit; do
-            if git grep -I -n -i -E "$forbidden" "$commit" -- .; then
-              echo "Forbidden content remains in commit $commit."
-              exit 1
-            fi
+            if git grep -I -n -i -E "$forbidden" "$commit" -- .; then exit 1; fi
           done < <(git rev-list main)
 
       - name: Apply migrations
