@@ -1,0 +1,98 @@
+name: Normalize public release
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+
+permissions:
+  contents: write
+
+jobs:
+  normalize:
+    if: github.event.pull_request.head.ref == 'agent/public-release-mailbox-api'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mailbox_org
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mailbox_org"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5433/mailbox_org?sslmode=disable
+
+    steps:
+      - name: Check out pull request branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Normalize module and imports
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          old='github.com/avishayzamir/mailbox-org-hierarchy'
+          new='organizational-mailbox-api'
+
+          mapfile -t files < <(grep -RIl --include='*.go' --include='go.mod' "$old" . || true)
+          for file in "${files[@]}"; do
+            sed -i "s|$old|$new|g" "$file"
+          done
+
+          gofmt -w .
+          ! grep -RIn --include='*.go' --include='go.mod' "$old" .
+          test "$(head -n 1 go.mod)" = 'module organizational-mailbox-api'
+
+      - name: Apply migrations
+        run: go run ./cmd/migrate -direction up
+
+      - name: Seed hierarchy
+        run: go run ./cmd/seed
+
+      - name: Validate project
+        run: |
+          set -euo pipefail
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./... -count=1
+          go test -race ./... -count=1
+          docker build -t organizational-mailbox-api:validation .
+
+      - name: Commit normalized module path
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add go.mod cmd internal db
+
+          if git diff --cached --quiet; then
+            echo 'Module path is already normalized.'
+            exit 0
+          fi
+
+          git commit -m 'Use repository-neutral Go module path'
+          git push
