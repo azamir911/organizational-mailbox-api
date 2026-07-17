@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/avishayzamir/mailbox-org-hierarchy/internal/domain"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"organizational-mailbox-api/internal/domain"
 )
 
 var ErrEmployeeNotFound = errors.New("employee not found")

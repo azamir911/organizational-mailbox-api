@@ -10,15 +10,15 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d mailbox_org"]
       interval: 2s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   app:
     build: .
     environment:
-      DATABASE_URL: postgres://postgres:postgres@db:5433/mailbox_org?sslmode=disable
+      DATABASE_URL: postgres://postgres:postgres@db:5432/mailbox_org?sslmode=disable
     ports:
       - "8080:8080"
     depends_on:

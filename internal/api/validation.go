@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/avishayzamir/mailbox-org-hierarchy/internal/domain"
+	"organizational-mailbox-api/internal/domain"
 )
 
 const (

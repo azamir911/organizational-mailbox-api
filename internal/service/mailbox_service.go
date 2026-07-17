@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/avishayzamir/mailbox-org-hierarchy/internal/domain"
-	"github.com/avishayzamir/mailbox-org-hierarchy/internal/repository"
+	"organizational-mailbox-api/internal/domain"
+	"organizational-mailbox-api/internal/repository"
 )
 
 // ErrViewerNotFound is returned when the employee_id provided for CTO

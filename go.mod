@@ -1,4 +1,4 @@
-module github.com/avishayzamir/mailbox-org-hierarchy
+module organizational-mailbox-api
 
 go 1.25.0
 
