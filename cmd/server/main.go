@@ -5,11 +5,11 @@ import (
 	"log"
 	"os"
 
-	"github.com/avishayzamir/mailbox-org-hierarchy/internal/api"
-	"github.com/avishayzamir/mailbox-org-hierarchy/internal/repository"
-	"github.com/avishayzamir/mailbox-org-hierarchy/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"organizational-mailbox-api/internal/api"
+	"organizational-mailbox-api/internal/repository"
+	"organizational-mailbox-api/internal/service"
 )
 
 func main() {

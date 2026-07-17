@@ -5,9 +5,9 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/avishayzamir/mailbox-org-hierarchy/internal/domain"
-	"github.com/avishayzamir/mailbox-org-hierarchy/internal/service"
 	"github.com/gin-gonic/gin"
+	"organizational-mailbox-api/internal/domain"
+	"organizational-mailbox-api/internal/service"
 )
 
 type Handler struct {
