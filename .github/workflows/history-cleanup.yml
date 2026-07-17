@@ -68,6 +68,8 @@ jobs:
             --path .DS_Store \
             --path-glob '*/.DS_Store' \
             --path-glob '**/.DS_Store' \
+            --path openspec/ \
+            --path .github/workflows/remove-openspec.yml \
             --invert-paths \
             --prune-empty never \
             --prune-degenerate never \
@@ -120,12 +122,21 @@ jobs:
               "Add temporary public release normalization": "Automate repository normalization",
               "Make public release validation observable": "Make validation steps observable",
               "Remove temporary release workflow": "Finalize repository automation",
+              "Add temporary OpenSpec cleanup": "Automate internal artifact cleanup",
+              "Remove temporary cleanup workflow": "Finalize internal artifact cleanup",
           }
           title = title_map.get(title, title)
+
           if title.startswith("Merge pull request #1 from azamir911/agent/public-release-mailbox-api"):
               title = "Prepare organizational mailbox API for publication"
               separator = ""
               body = ""
+
+          if title.startswith("Merge pull request #3 from azamir911/agent/remove-openspec-artifacts"):
+              title = "Remove internal specification artifacts"
+              separator = ""
+              body = ""
+
           commit.message = (title + (separator + body if separator else "")).encode("utf-8")
           '
 
@@ -154,11 +165,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          forbidden='reclaim|assignment|home[- ]assessment|github\.com/avishayzamir/mailbox-org-hierarchy|mailbox-org-hierarchy'
-          if git log --format='%B' main | grep -Eiq "$forbidden"; then exit 1; fi
-          if git rev-list --objects main | grep -Eiq 'reclaim|assignment|home-assessment|\.DS_Store'; then exit 1; fi
+          forbidden='reclaim|assignment|home[- ]assessment|github\.com/avishayzamir/mailbox-org-hierarchy|mailbox-org-hierarchy|openspec'
+
+          if git log --format='%B' main | grep -Eiq "$forbidden"; then
+            echo 'Forbidden text remains in commit messages.'
+            exit 1
+          fi
+
+          if git rev-list --objects main | grep -Eiq 'reclaim|assignment|home-assessment|openspec|remove-openspec|\.DS_Store'; then
+            echo 'Forbidden path remains in history.'
+            exit 1
+          fi
+
           while read -r commit; do
-            if git grep -I -n -i -E "$forbidden" "$commit" -- .; then exit 1; fi
+            if git grep -I -n -i -E "$forbidden" "$commit" -- .; then
+              echo "Forbidden content remains in commit $commit."
+              exit 1
+            fi
           done < <(git rev-list main)
 
       - name: Apply migrations
