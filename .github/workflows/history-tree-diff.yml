@@ -1,0 +1,67 @@
+name: History tree diagnostic
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    if: github.event.pull_request.head.ref == 'agent/history-cleanup-mailbox-api'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out main history
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Install git-filter-repo
+        run: python -m pip install --disable-pip-version-check git-filter-repo
+
+      - name: Rewrite and print current-tree difference
+        shell: bash
+        run: |
+          set -euo pipefail
+          before=$(git rev-parse 'main^{tree}')
+
+          git filter-repo --force --refs refs/heads/main \
+            --path .DS_Store \
+            --path-glob '*/.DS_Store' \
+            --path-glob '**/.DS_Store' \
+            --invert-paths \
+            --prune-empty never \
+            --prune-degenerate never \
+            --blob-callback '
+          replacements = [
+              (b"reclaim-security-home-assessment", b"organizational-mailbox-api"),
+              (b"Reclaim Security", b"Organizational Mailbox"),
+              (b"RECLAIM SECURITY", b"ORGANIZATIONAL MAILBOX"),
+              (b"Reclaim", b"Organizational"),
+              (b"reclaim", b"organizational"),
+              (b"github.com/avishayzamir/mailbox-org-hierarchy", b"organizational-mailbox-api"),
+              (b"mailbox-org-hierarchy", b"organizational-mailbox-api"),
+              (b"Home Assessment", b"Project"),
+              (b"home assessment", b"project"),
+              (b"home-assessment", b"organizational-mailbox-api"),
+              (b"Assignment", b"Project"),
+              (b"assignment", b"project"),
+          ]
+          data = blob.data
+          for old, new in replacements:
+              data = data.replace(old, new)
+          blob.data = data
+          '
+
+          after=$(git rev-parse 'main^{tree}')
+          echo "before=$before"
+          echo "after=$after"
+          echo '--- changed files ---'
+          git diff --name-status "$before" "$after" || true
+          echo '--- content diff ---'
+          git diff --no-ext-diff --unified=2 "$before" "$after" || true
