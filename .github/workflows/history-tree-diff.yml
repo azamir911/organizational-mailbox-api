@@ -24,7 +24,7 @@ jobs:
       - name: Install git-filter-repo
         run: python -m pip install --disable-pip-version-check git-filter-repo
 
-      - name: Rewrite and print current-tree difference
+      - name: Rewrite and record current-tree difference
         shell: bash
         run: |
           set -euo pipefail
@@ -59,9 +59,19 @@ jobs:
           '
 
           after=$(git rev-parse 'main^{tree}')
-          echo "before=$before"
-          echo "after=$after"
-          echo '--- changed files ---'
-          git diff --name-status "$before" "$after" || true
-          echo '--- content diff ---'
-          git diff --no-ext-diff --unified=2 "$before" "$after" || true
+          {
+            echo "before=$before"
+            echo "after=$after"
+            echo '--- changed files ---'
+            git diff --name-status "$before" "$after" || true
+            echo '--- content diff ---'
+            git diff --no-ext-diff --unified=3 "$before" "$after" || true
+          } > /tmp/history-tree-diff.txt
+
+      - name: Upload diagnostic
+        uses: actions/upload-artifact@v4
+        with:
+          name: history-tree-diff
+          path: /tmp/history-tree-diff.txt
+          if-no-files-found: error
+          retention-days: 1
