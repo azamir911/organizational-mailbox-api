@@ -1,0 +1,201 @@
+name: History cleanup validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+
+permissions:
+  contents: write
+
+concurrency:
+  group: history-cleanup-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  rewrite-and-validate:
+    if: github.event.pull_request.head.ref == 'agent/history-cleanup-mailbox-api'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mailbox_org
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mailbox_org"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5433/mailbox_org?sslmode=disable
+
+    steps:
+      - name: Check out complete main history
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Install git-filter-repo
+        run: python -m pip install --disable-pip-version-check git-filter-repo
+
+      - name: Capture original history metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          git branch -f main HEAD
+          git rev-list --count main > /tmp/before-count
+          git rev-parse 'main^{tree}' > /tmp/before-tree
+          git log --reverse --format='%aI%x09%cI%x09%an%x09%ae%x09%cn%x09%ce' main > /tmp/before-metadata
+
+      - name: Rewrite sensitive history
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git filter-repo --force --refs refs/heads/main \
+            --path .DS_Store \
+            --path-glob '*/.DS_Store' \
+            --path-glob '**/.DS_Store' \
+            --invert-paths \
+            --prune-empty never \
+            --blob-callback '
+          replacements = [
+              (b"reclaim-security-home-assessment", b"organizational-mailbox-api"),
+              (b"Reclaim Security", b"Organizational Mailbox"),
+              (b"RECLAIM SECURITY", b"ORGANIZATIONAL MAILBOX"),
+              (b"Reclaim", b"Organizational"),
+              (b"reclaim", b"organizational"),
+              (b"github.com/avishayzamir/mailbox-org-hierarchy", b"organizational-mailbox-api"),
+              (b"mailbox-org-hierarchy", b"organizational-mailbox-api"),
+              (b"Home Assessment", b"Project"),
+              (b"home assessment", b"project"),
+              (b"home-assessment", b"organizational-mailbox-api"),
+              (b"Assignment", b"Project"),
+              (b"assignment", b"project"),
+          ]
+          data = blob.data
+          for old, new in replacements:
+              data = data.replace(old, new)
+          blob.data = data
+          ' \
+            --commit-callback '
+          message = commit.message.decode("utf-8", "replace")
+          replacements = [
+              ("reclaim-security-home-assessment", "organizational-mailbox-api"),
+              ("Reclaim Security", "Organizational Mailbox"),
+              ("Reclaim", "Organizational"),
+              ("reclaim", "organizational"),
+              ("github.com/avishayzamir/mailbox-org-hierarchy", "organizational-mailbox-api"),
+              ("mailbox-org-hierarchy", "organizational-mailbox-api"),
+              ("Home Assessment", "Project"),
+              ("home assessment", "project"),
+              ("home-assessment", "organizational-mailbox-api"),
+              ("Assignment", "Project"),
+              ("assignment", "project"),
+          ]
+          for old, new in replacements:
+              message = message.replace(old, new)
+
+          title, separator, body = message.partition("\n")
+          title_map = {
+              "Initial commit": "Initialize organizational mailbox API",
+              "Improved ReadMe file": "Document architecture and API usage",
+              "added 500,000 records to seed_large.go": "Add large hierarchy seed generator",
+              "refine README defaults and review summary": "Refine API documentation and defaults",
+              "set database port to 5433 and created ReadMe file": "Add local database setup and documentation",
+              "Rewrite documentation for public release": "Rewrite project documentation",
+              "Add temporary public release normalization": "Automate repository normalization",
+              "Make public release validation observable": "Make validation steps observable",
+              "Remove temporary release workflow": "Finalize repository automation",
+          }
+          title = title_map.get(title, title)
+
+          if title.startswith("Merge pull request #1 from azamir911/agent/public-release-mailbox-api"):
+              title = "Prepare organizational mailbox API for publication"
+              body = ""
+              separator = ""
+
+          commit.message = (title + (separator + body if separator else "")).encode("utf-8")
+          '
+
+      - name: Verify history preservation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-list --count main)" = "$(cat /tmp/before-count)"
+          test "$(git rev-parse 'main^{tree}')" = "$(cat /tmp/before-tree)"
+          git log --reverse --format='%aI%x09%cI%x09%an%x09%ae%x09%cn%x09%ce' main > /tmp/after-metadata
+          cmp /tmp/before-metadata /tmp/after-metadata
+
+      - name: Verify history cleanliness
+        shell: bash
+        run: |
+          set -euo pipefail
+          forbidden='reclaim|assignment|home[- ]assessment|github\.com/avishayzamir/mailbox-org-hierarchy|mailbox-org-hierarchy'
+
+          if git log --format='%B' main | grep -Eiq "$forbidden"; then
+            echo 'Forbidden text remains in commit messages.'
+            exit 1
+          fi
+
+          if git rev-list --objects main | grep -Eiq 'reclaim|assignment|home-assessment|\.DS_Store'; then
+            echo 'Forbidden path remains in history.'
+            exit 1
+          fi
+
+          while read -r commit; do
+            if git grep -I -n -i -E "$forbidden" "$commit" -- .; then
+              echo "Forbidden content remains in commit $commit."
+              exit 1
+            fi
+          done < <(git rev-list main)
+
+      - name: Apply migrations
+        run: go run ./cmd/migrate -direction up
+
+      - name: Seed hierarchy
+        run: go run ./cmd/seed
+
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)"
+
+      - name: Run vet
+        run: go vet ./...
+
+      - name: Run tests
+        run: go test ./... -count=1
+
+      - name: Run race detector
+        run: go test -race ./... -count=1
+
+      - name: Build container
+        run: docker build -t organizational-mailbox-api:history-validation .
+
+      - name: Publish validated history branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git checkout main
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin refs/heads/main:refs/heads/agent/history-cleanup-output
+          echo "Validated history SHA: $(git rev-parse main)"
