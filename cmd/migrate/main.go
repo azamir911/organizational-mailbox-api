@@ -17,7 +17,7 @@ func main() {
 
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
-		dsn = "postgres://postgres:postgres@localhost:5432/mailbox_org?sslmode=disable"
+		dsn = "postgres://postgres:postgres@localhost:5433/mailbox_org?sslmode=disable"
 	}
 
 	conn, err := pgx.Connect(context.Background(), dsn)
